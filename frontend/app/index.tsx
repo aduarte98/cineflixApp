@@ -6,11 +6,11 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons } from '@expo/vector-icons';
 
 // Import screens
-import MoviesScreen from '../src/screens/MoviesScreen';
-import SeriesScreen from '../src/screens/SeriesScreen';
-import AnimesScreen from '../src/screens/AnimesScreen';
-import LiveTVScreen from '../src/screens/LiveTVScreen';
-import ProfileScreen from '../src/screens/ProfileScreen';
+import MoviesScreen from './MoviesScreen';
+import SeriesScreen from './SeriesScreen';
+import AnimesScreen from './AnimesScreen';
+import LiveTVScreen from './LiveTVScreen';
+import ProfileScreen from './ProfileScreen';
 
 const Tab = createBottomTabNavigator();
 
