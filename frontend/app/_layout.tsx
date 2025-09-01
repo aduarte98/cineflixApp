@@ -18,15 +18,22 @@ export default function TabLayout() {
             paddingBottom: 8,
             paddingTop: 8,
           },
-          headerStyle: {
-            backgroundColor: '#000',
-          },
-          headerTintColor: '#fff',
-          headerTitleStyle: {
-            fontWeight: 'bold',
-          },
+          headerShown: false,
         }}
       >
+        <Tabs.Screen
+          name="index"
+          options={{
+            title: 'Home',
+            tabBarIcon: ({ color, focused }) => (
+              <Ionicons 
+                name={focused ? 'home' : 'home-outline'} 
+                size={24} 
+                color={color} 
+              />
+            ),
+          }}
+        />
         <Tabs.Screen
           name="MoviesScreen"
           options={{
@@ -38,7 +45,6 @@ export default function TabLayout() {
                 color={color} 
               />
             ),
-            headerTitle: 'Filmes',
           }}
         />
         <Tabs.Screen
@@ -52,7 +58,6 @@ export default function TabLayout() {
                 color={color} 
               />
             ),
-            headerTitle: 'Séries',
           }}
         />
         <Tabs.Screen
@@ -66,7 +71,6 @@ export default function TabLayout() {
                 color={color} 
               />
             ),
-            headerTitle: 'Animes',
           }}
         />
         <Tabs.Screen
@@ -80,7 +84,6 @@ export default function TabLayout() {
                 color={color} 
               />
             ),
-            headerTitle: 'TV ao Vivo',
           }}
         />
         <Tabs.Screen
@@ -94,20 +97,12 @@ export default function TabLayout() {
                 color={color} 
               />
             ),
-            headerTitle: 'Perfil',
           }}
         />
         <Tabs.Screen
           name="player"
           options={{
-            href: null, // Hide from tab bar
-            headerTitle: 'Player',
-          }}
-        />
-        <Tabs.Screen
-          name="index"
-          options={{
-            href: null, // Hide from tab bar
+            href: null,
           }}
         />
       </Tabs>
