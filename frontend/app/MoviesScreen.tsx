@@ -13,114 +13,103 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
+import { useRouter } from 'expo-router';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 48) / 2;
+const CARD_WIDTH = (width - 64) / 2; // Increased spacing between cards
 const HERO_HEIGHT = 220;
 
+// TMDB API Configuration
+const API_KEY = 'c5c8e6e09d68c0e14442d88242f42487';
+const BASE_URL = 'https://api.themoviedb.org/3';
+
 interface Movie {
-  id: string;
+  id: number;
   title: string;
-  image: string;
-  year?: string;
-  rating?: number;
-  isFavorite?: boolean;
+  backdrop_path: string;
+  poster_path: string;
+  overview: string;
+  vote_average: number;
+  release_date: string;
 }
 
 const MoviesScreen: React.FC = () => {
-  const [movies, setMovies] = useState<Movie[]>([]);
-  const [featuredMovies, setFeaturedMovies] = useState<Movie[]>([]);
+  const router = useRouter();
+  const [trendingMovies, setTrendingMovies] = useState<Movie[]>([]);
+  const [upcomingMovies, setUpcomingMovies] = useState<Movie[]>([]);
+  const [popularMovies, setPopularMovies] = useState<Movie[]>([]);
+  const [topRatedMovies, setTopRatedMovies] = useState<Movie[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Dados mockados baseados no seu site
-  const mockFeaturedMovies: Movie[] = [
-    {
-      id: '1',
-      title: 'Invocação do Mal 4: O Último Ritual',
-      image: 'https://image.tmdb.org/t/p/original/9DYFYhmbXRGsMhfUgXM3VSP9uLX.jpg',
-      year: '2024',
-      rating: 4.2,
-    },
-    {
-      id: '2',
-      title: 'Superman',
-      image: 'https://image.tmdb.org/t/p/original/eU7IfdWq8KQy0oNd4kKXS0QUR08.jpg',
-      year: '2025',
-      rating: 4.5,
-    },
-    {
-      id: '3',
-      title: 'Missão: Impossível - O Acerto Final',
-      image: 'https://image.tmdb.org/t/p/original/538U9snNc2fpnOmYXAPUh3zn31H.jpg',
-      year: '2024',
-      rating: 4.7,
-    },
-  ];
+  const fetchTrendingMovies = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/trending/movie/week?api_key=${API_KEY}&language=pt-BR`);
+      const data = await response.json();
+      return data.results.slice(0, 10);
+    } catch (error) {
+      console.error('Erro ao buscar filmes em tendência:', error);
+      return [];
+    }
+  };
 
-  const mockMovies: Movie[] = [
-    {
-      id: '4',
-      title: 'Animais Perigosos',
-      image: 'https://image.tmdb.org/t/p/original/eNSUknQqzTXWE5EeT8ZnVccEPR0.jpg',
-      year: '2024',
-      rating: 3.8,
-    },
-    {
-      id: '5',
-      title: 'Família à Prova de Balas',
-      image: 'https://image.tmdb.org/t/p/original/1KwliRKTw61fRGmbG4Sf8eWOHP.jpg',
-      year: '2024',
-      rating: 4.1,
-    },
-    {
-      id: '6',
-      title: 'Toy Story: Um Mundo de Aventuras',
-      image: 'https://image.tmdb.org/t/p/original/3Rfvhy1Nl6sSGJwyjb0QiZzZYlB.jpg',
-      year: '2024',
-      rating: 4.3,
-    },
-    {
-      id: '7',
-      title: 'O Poderoso Chefão',
-      image: 'https://image.tmdb.org/t/p/original/htuuuEwAvDVECMpb0ltLLyZyDDt.jpg',
-      year: '1972',
-      rating: 4.9,
-    },
-    {
-      id: '8',
-      title: 'Como Treinar o Seu Dragão',
-      image: 'https://image.tmdb.org/t/p/original/qEFTuoFIAwrnVn7IsvE8RVt2TK3.jpg',
-      year: '2025',
-      rating: 4.4,
-    },
-    {
-      id: '9',
-      title: 'Uma Sexta-Feira Mais Louca Ainda',
-      image: 'https://image.tmdb.org/t/p/original/dcLV5rEXuQRW0ZlB7IMLArHMyWh.jpg',
-      year: '2024',
-      rating: 3.9,
-    },
-  ];
+  const fetchUpcomingMovies = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/movie/upcoming?api_key=${API_KEY}&language=pt-BR`);
+      const data = await response.json();
+      return data.results;
+    } catch (error) {
+      console.error('Erro ao buscar filmes em lançamento:', error);
+      return [];
+    }
+  };
 
-  useEffect(() => {
-    loadMovies();
-  }, []);
+  const fetchPopularMovies = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}&language=pt-BR`);
+      const data = await response.json();
+      return data.results;
+    } catch (error) {
+      console.error('Erro ao buscar filmes populares:', error);
+      return [];
+    }
+  };
+
+  const fetchTopRatedMovies = async () => {
+    try {
+      const response = await fetch(`${BASE_URL}/movie/top_rated?api_key=${API_KEY}&language=pt-BR`);
+      const data = await response.json();
+      return data.results;
+    } catch (error) {
+      console.error('Erro ao buscar filmes mais bem avaliados:', error);
+      return [];
+    }
+  };
 
   const loadMovies = async () => {
     try {
       setLoading(true);
-      // Simular carregamento da API
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      setFeaturedMovies(mockFeaturedMovies);
-      setMovies(mockMovies);
+      const [trending, upcoming, popular, topRated] = await Promise.all([
+        fetchTrendingMovies(),
+        fetchUpcomingMovies(),
+        fetchPopularMovies(),
+        fetchTopRatedMovies()
+      ]);
+
+      setTrendingMovies(trending);
+      setUpcomingMovies(upcoming);
+      setPopularMovies(popular);
+      setTopRatedMovies(topRated);
     } catch (error) {
       console.error('Erro ao carregar filmes:', error);
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    loadMovies();
+  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -129,39 +118,8 @@ const MoviesScreen: React.FC = () => {
   };
 
   const handleMoviePress = (movie: Movie) => {
-    console.log('Filme selecionado:', movie.title);
-    // TODO: Navegar para tela do player
+    router.push(`/player?title=${encodeURIComponent(movie.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + movie.id)}`);
   };
-
-  const toggleFavorite = (movieId: string) => {
-    setMovies(prevMovies =>
-      prevMovies.map(movie =>
-        movie.id === movieId
-          ? { ...movie, isFavorite: !movie.isFavorite }
-          : movie
-      )
-    );
-  };
-
-  const renderFeaturedMovie = ({ item }: { item: Movie }) => (
-    <TouchableOpacity
-      style={styles.featuredCard}
-      onPress={() => handleMoviePress(item)}
-      activeOpacity={0.8}
-    >
-      <Image source={{ uri: item.image }} style={styles.featuredImage} />
-      <View style={styles.featuredOverlay}>
-        <Text style={styles.featuredTitle}>{item.title}</Text>
-        <View style={styles.featuredInfo}>
-          <Text style={styles.featuredYear}>{item.year}</Text>
-          <View style={styles.ratingContainer}>
-            <Ionicons name="star" size={16} color="#FFD700" />
-            <Text style={styles.ratingText}>{item.rating}</Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
 
   const renderMovieCard = ({ item }: { item: Movie }) => (
     <TouchableOpacity
@@ -170,26 +128,46 @@ const MoviesScreen: React.FC = () => {
       activeOpacity={0.8}
     >
       <View style={styles.imageContainer}>
-        <Image source={{ uri: item.image }} style={styles.movieImage} />
-        <TouchableOpacity
-          style={styles.favoriteButton}
-          onPress={() => toggleFavorite(item.id)}
-        >
-          <Ionicons
-            name={item.isFavorite ? 'heart' : 'heart-outline'}
-            size={20}
-            color={item.isFavorite ? '#e50914' : '#fff'}
-          />
-        </TouchableOpacity>
+        <Image 
+          source={{ uri: `https://image.tmdb.org/t/p/w500${item.poster_path}` }}
+          style={styles.movieImage} 
+        />
       </View>
       <Text style={styles.movieTitle} numberOfLines={2}>
         {item.title}
       </Text>
       <View style={styles.movieInfo}>
-        <Text style={styles.movieYear}>{item.year}</Text>
+        <Text style={styles.movieYear}>
+          {new Date(item.release_date).getFullYear()}
+        </Text>
         <View style={styles.ratingContainer}>
           <Ionicons name="star" size={14} color="#FFD700" />
-          <Text style={styles.ratingText}>{item.rating}</Text>
+          <Text style={styles.ratingText}>{item.vote_average.toFixed(1)}</Text>
+        </View>
+      </View>
+    </TouchableOpacity>
+  );
+
+  const renderFeaturedMovie = ({ item }: { item: Movie }) => (
+    <TouchableOpacity
+      style={styles.featuredCard}
+      onPress={() => handleMoviePress(item)}
+      activeOpacity={0.8}
+    >
+      <Image 
+        source={{ uri: `https://image.tmdb.org/t/p/original${item.backdrop_path}` }}
+        style={styles.featuredImage} 
+      />
+      <View style={styles.featuredOverlay}>
+        <Text style={styles.featuredTitle}>{item.title}</Text>
+        <View style={styles.featuredInfo}>
+          <Text style={styles.featuredYear}>
+            {new Date(item.release_date).getFullYear()}
+          </Text>
+          <View style={styles.ratingContainer}>
+            <Ionicons name="star" size={16} color="#FFD700" />
+            <Text style={styles.ratingText}>{item.vote_average.toFixed(1)}</Text>
+          </View>
         </View>
       </View>
     </TouchableOpacity>
@@ -221,7 +199,7 @@ const MoviesScreen: React.FC = () => {
       >
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>CineFlix4K</Text>
+          <Text style={styles.headerTitle}>Filmes</Text>
           <TouchableOpacity style={styles.searchButton}>
             <Ionicons name="search" size={24} color="#fff" />
           </TouchableOpacity>
@@ -231,22 +209,50 @@ const MoviesScreen: React.FC = () => {
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Em Destaque</Text>
           <FlatList
-            data={featuredMovies}
+            data={trendingMovies}
             renderItem={renderFeaturedMovie}
-            keyExtractor={item => item.id}
+            keyExtractor={item => item.id.toString()}
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.featuredList}
           />
         </View>
 
-        {/* Movies Grid */}
+        {/* Upcoming Movies Grid */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Filmes em Lançamento</Text>
           <FlatList
-            data={movies}
+            data={upcomingMovies}
             renderItem={renderMovieCard}
-            keyExtractor={item => item.id}
+            keyExtractor={item => item.id.toString()}
+            numColumns={2}
+            scrollEnabled={false}
+            contentContainerStyle={styles.moviesGrid}
+            columnWrapperStyle={styles.row}
+          />
+        </View>
+
+        {/* Popular Movies */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Filmes Populares</Text>
+          <FlatList
+            data={popularMovies}
+            renderItem={renderMovieCard}
+            keyExtractor={item => item.id.toString()}
+            numColumns={2}
+            scrollEnabled={false}
+            contentContainerStyle={styles.moviesGrid}
+            columnWrapperStyle={styles.row}
+          />
+        </View>
+
+        {/* Top Rated Movies */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Mais Bem Avaliados</Text>
+          <FlatList
+            data={topRatedMovies}
+            renderItem={renderMovieCard}
+            keyExtractor={item => item.id.toString()}
             numColumns={2}
             scrollEnabled={false}
             contentContainerStyle={styles.moviesGrid}
@@ -280,10 +286,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 16,
   },
   headerTitle: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
     color: '#e50914',
   },
@@ -291,13 +297,13 @@ const styles = StyleSheet.create({
     padding: 8,
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 32,
   },
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#fff',
-    marginBottom: 12,
+    marginBottom: 16,
     paddingHorizontal: 16,
   },
   featuredList: {
@@ -345,10 +351,9 @@ const styles = StyleSheet.create({
   },
   movieCard: {
     width: CARD_WIDTH,
-    marginBottom: 16,
+    marginBottom: 24, // Increased spacing between rows
   },
   imageContainer: {
-    position: 'relative',
     borderRadius: 8,
     overflow: 'hidden',
     marginBottom: 8,
@@ -357,19 +362,12 @@ const styles = StyleSheet.create({
     width: '100%',
     height: CARD_WIDTH * 1.5,
   },
-  favoriteButton: {
-    position: 'absolute',
-    top: 8,
-    right: 8,
-    backgroundColor: 'rgba(0,0,0,0.6)',
-    borderRadius: 16,
-    padding: 6,
-  },
   movieTitle: {
     fontSize: 14,
     fontWeight: '600',
     color: '#fff',
     marginBottom: 4,
+    textAlign: 'center',
   },
   movieInfo: {
     flexDirection: 'row',
