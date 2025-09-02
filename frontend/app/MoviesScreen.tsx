@@ -16,12 +16,26 @@ import { StatusBar } from 'expo-status-bar';
 import { useRouter } from 'expo-router';
 
 const { width } = Dimensions.get('window');
-const CARD_WIDTH = (width - 64) / 2; // Increased spacing between cards
+const CARD_WIDTH = (width - 64) / 2;
 const HERO_HEIGHT = 220;
 
 // TMDB API Configuration
 const API_KEY = 'c5c8e6e09d68c0e14442d88242f42487';
 const BASE_URL = 'https://api.themoviedb.org/3';
+
+// Genre mappings (TMDB genre IDs)
+const GENRES = {
+  28: { name: 'Ação', id: 28 },
+  35: { name: 'Comédia', id: 35 },
+  18: { name: 'Drama', id: 18 },
+  27: { name: 'Terror', id: 27 },
+  53: { name: 'Suspense', id: 53 },
+  878: { name: 'Ficção Científica', id: 878 },
+  12: { name: 'Aventura', id: 12 },
+  16: { name: 'Animação', id: 16 },
+  80: { name: 'Crime', id: 80 },
+  10749: { name: 'Romance', id: 10749 },
+};
 
 interface Movie {
   id: number;
@@ -31,14 +45,18 @@ interface Movie {
   overview: string;
   vote_average: number;
   release_date: string;
+  genre_ids: number[];
+}
+
+interface GenreSection {
+  genre: typeof GENRES[keyof typeof GENRES];
+  movies: Movie[];
 }
 
 const MoviesScreen: React.FC = () => {
   const router = useRouter();
   const [trendingMovies, setTrendingMovies] = useState<Movie[]>([]);
-  const [upcomingMovies, setUpcomingMovies] = useState<Movie[]>([]);
-  const [popularMovies, setPopularMovies] = useState<Movie[]>([]);
-  const [topRatedMovies, setTopRatedMovies] = useState<Movie[]>([]);
+  const [genreSections, setGenreSections] = useState<GenreSection[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -53,35 +71,15 @@ const MoviesScreen: React.FC = () => {
     }
   };
 
-  const fetchUpcomingMovies = async () => {
+  const fetchMoviesByGenre = async (genreId: number) => {
     try {
-      const response = await fetch(`${BASE_URL}/movie/upcoming?api_key=${API_KEY}&language=pt-BR`);
+      const response = await fetch(
+        `${BASE_URL}/discover/movie?api_key=${API_KEY}&language=pt-BR&with_genres=${genreId}&sort_by=popularity.desc`
+      );
       const data = await response.json();
-      return data.results;
+      return data.results.slice(0, 20); // 20 movies per genre
     } catch (error) {
-      console.error('Erro ao buscar filmes em lançamento:', error);
-      return [];
-    }
-  };
-
-  const fetchPopularMovies = async () => {
-    try {
-      const response = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}&language=pt-BR`);
-      const data = await response.json();
-      return data.results;
-    } catch (error) {
-      console.error('Erro ao buscar filmes populares:', error);
-      return [];
-    }
-  };
-
-  const fetchTopRatedMovies = async () => {
-    try {
-      const response = await fetch(`${BASE_URL}/movie/top_rated?api_key=${API_KEY}&language=pt-BR`);
-      const data = await response.json();
-      return data.results;
-    } catch (error) {
-      console.error('Erro ao buscar filmes mais bem avaliados:', error);
+      console.error(`Erro ao buscar filmes do gênero ${genreId}:`, error);
       return [];
     }
   };
@@ -89,17 +87,20 @@ const MoviesScreen: React.FC = () => {
   const loadMovies = async () => {
     try {
       setLoading(true);
-      const [trending, upcoming, popular, topRated] = await Promise.all([
-        fetchTrendingMovies(),
-        fetchUpcomingMovies(),
-        fetchPopularMovies(),
-        fetchTopRatedMovies()
-      ]);
-
+      
+      // Fetch trending movies for featured section
+      const trending = await fetchTrendingMovies();
       setTrendingMovies(trending);
-      setUpcomingMovies(upcoming);
-      setPopularMovies(popular);
-      setTopRatedMovies(topRated);
+
+      // Fetch movies by genre
+      const genrePromises = Object.values(GENRES).map(async (genre) => {
+        const movies = await fetchMoviesByGenre(genre.id);
+        return { genre, movies };
+      });
+
+      const genreResults = await Promise.all(genrePromises);
+      setGenreSections(genreResults.filter(section => section.movies.length > 0));
+      
     } catch (error) {
       console.error('Erro ao carregar filmes:', error);
     } finally {
@@ -119,6 +120,11 @@ const MoviesScreen: React.FC = () => {
 
   const handleMoviePress = (movie: Movie) => {
     router.push(`/player?title=${encodeURIComponent(movie.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + movie.id)}`);
+  };
+
+  const handleVerMaisPress = (genreId: number, genreName: string) => {
+    // Navigate to full genre list (will implement later)
+    console.log(`Ver mais filmes de ${genreName}`);
   };
 
   const renderMovieCard = ({ item }: { item: Movie }) => (
@@ -173,6 +179,25 @@ const MoviesScreen: React.FC = () => {
     </TouchableOpacity>
   );
 
+  const renderGenreSection = ({ item }: { item: GenreSection }) => (
+    <View style={styles.genreSection}>
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>{item.genre.name}</Text>
+        <TouchableOpacity onPress={() => handleVerMaisPress(item.genre.id, item.genre.name)}>
+          <Text style={styles.verMaisText}>Ver Mais</Text>
+        </TouchableOpacity>
+      </View>
+      <FlatList
+        data={item.movies.slice(0, 15)} // Show 15 movies in horizontal scroll
+        renderItem={renderMovieCard}
+        keyExtractor={(movie) => `${item.genre.id}-${movie.id}`}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.horizontalList}
+      />
+    </View>
+  );
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -207,7 +232,7 @@ const MoviesScreen: React.FC = () => {
 
         {/* Featured Movies Carousel */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Em Destaque</Text>
+          <Text style={styles.sectionTitle}>Destaques da Semana</Text>
           <FlatList
             data={trendingMovies}
             renderItem={renderFeaturedMovie}
@@ -218,47 +243,13 @@ const MoviesScreen: React.FC = () => {
           />
         </View>
 
-        {/* Upcoming Movies Grid */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Filmes em Lançamento</Text>
-          <FlatList
-            data={upcomingMovies}
-            renderItem={renderMovieCard}
-            keyExtractor={item => item.id.toString()}
-            numColumns={2}
-            scrollEnabled={false}
-            contentContainerStyle={styles.moviesGrid}
-            columnWrapperStyle={styles.row}
-          />
-        </View>
-
-        {/* Popular Movies */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Filmes Populares</Text>
-          <FlatList
-            data={popularMovies}
-            renderItem={renderMovieCard}
-            keyExtractor={item => item.id.toString()}
-            numColumns={2}
-            scrollEnabled={false}
-            contentContainerStyle={styles.moviesGrid}
-            columnWrapperStyle={styles.row}
-          />
-        </View>
-
-        {/* Top Rated Movies */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Mais Bem Avaliados</Text>
-          <FlatList
-            data={topRatedMovies}
-            renderItem={renderMovieCard}
-            keyExtractor={item => item.id.toString()}
-            numColumns={2}
-            scrollEnabled={false}
-            contentContainerStyle={styles.moviesGrid}
-            columnWrapperStyle={styles.row}
-          />
-        </View>
+        {/* Genre Sections */}
+        <FlatList
+          data={genreSections}
+          renderItem={renderGenreSection}
+          keyExtractor={item => item.genre.id.toString()}
+          scrollEnabled={false}
+        />
       </ScrollView>
     </SafeAreaView>
   );
@@ -299,12 +290,24 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: 32,
   },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 16,
+  },
   sectionTitle: {
     fontSize: 20,
     fontWeight: 'bold',
     color: '#fff',
     marginBottom: 16,
     paddingHorizontal: 16,
+  },
+  verMaisText: {
+    fontSize: 14,
+    color: '#e50914',
+    fontWeight: '600',
   },
   featuredList: {
     paddingHorizontal: 16,
@@ -343,15 +346,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#ccc',
   },
-  moviesGrid: {
-    paddingHorizontal: 16,
+  genreSection: {
+    marginBottom: 32,
   },
-  row: {
-    justifyContent: 'space-between',
+  horizontalList: {
+    paddingHorizontal: 16,
   },
   movieCard: {
     width: CARD_WIDTH,
-    marginBottom: 24, // Increased spacing between rows
+    marginRight: 16,
   },
   imageContainer: {
     borderRadius: 8,
