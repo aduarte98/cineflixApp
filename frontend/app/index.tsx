@@ -9,6 +9,7 @@ import {
   Image,
   Dimensions,
   RefreshControl,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -53,16 +54,35 @@ interface Channel {
   link5?: string;
 }
 
+interface WatchProgress {
+  id: number;
+  title: string;
+  poster_path: string;
+  progress: number; // 0-100
+  type: 'movie' | 'series';
+}
+
+interface Favorite {
+  id: number;
+  title: string;
+  poster_path: string;
+  type: 'movie' | 'series' | 'anime';
+}
+
 const HomeScreen: React.FC = () => {
   const router = useRouter();
   const [trendingMovies, setTrendingMovies] = useState<Movie[]>([]);
   const [upcomingMovies, setUpcomingMovies] = useState<Movie[]>([]);
   const [upcomingSeries, setUpcomingSeries] = useState<Series[]>([]);
-  const [popularAnimes, setPopularAnimes] = useState<Series[]>([]);
+  const [animes, setAnimes] = useState<Series[]>([]);
   const [liveChannels, setLiveChannels] = useState<Channel[]>([]);
+  const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
+  const [favorites, setFavorites] = useState<Favorite[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [currentTrendingIndex, setCurrentTrendingIndex] = useState(0);
+  const [searchVisible, setSearchVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Fetch data from APIs
   const fetchTrendingMovies = async () => {
@@ -98,20 +118,21 @@ const HomeScreen: React.FC = () => {
     }
   };
 
-  const fetchPopularAnimes = async () => {
+  // Fixed: Fetch only animated series/animes
+  const fetchAnimes = async () => {
     try {
-      const response = await fetch(`${BASE_URL}/tv/popular?api_key=${API_KEY}&language=pt-BR&with_genres=16`);
+      const response = await fetch(`${BASE_URL}/discover/tv?api_key=${API_KEY}&language=pt-BR&with_genres=16&sort_by=popularity.desc`);
       const data = await response.json();
       return data.results.slice(0, 15);
     } catch (error) {
-      console.error('Erro ao buscar animes populares:', error);
+      console.error('Erro ao buscar animes:', error);
       return [];
     }
   };
 
   const fetchLiveChannels = async () => {
     try {
-      // Using the channels from your objetos.json
+      // Sample channels from objetos.json structure
       const channels = [
         {
           nome: "SPORTV HD",
@@ -157,22 +178,65 @@ const HomeScreen: React.FC = () => {
     }
   };
 
+  // Mock data for Continue Watching and Favorites (will be replaced with backend)
+  const fetchContinueWatching = async () => {
+    // Simulate some items being watched
+    return [
+      {
+        id: 550,
+        title: "Clube da Luta",
+        poster_path: "/pB8BM7pdSp6B6Ih7QZ4DrQ3PmJK.jpg",
+        progress: 65,
+        type: 'movie' as const
+      },
+      {
+        id: 1396,
+        title: "Breaking Bad",
+        poster_path: "/ggFHVNu6YYI5L9pCfOacjizRGt.jpg",
+        progress: 23,
+        type: 'series' as const
+      }
+    ];
+  };
+
+  const fetchFavorites = async () => {
+    // Simulate some favorite items
+    return [
+      {
+        id: 238,
+        title: "O Poderoso Chefão",
+        poster_path: "/3bhkrj58Vtu7enYsRolD1fZdja1.jpg",
+        type: 'movie' as const
+      },
+      {
+        id: 1399,
+        title: "Game of Thrones",
+        poster_path: "/u3bZgnGQ9T01sWNhyveQy0Wtz4l.jpg",
+        type: 'series' as const
+      }
+    ];
+  };
+
   const loadData = async () => {
     try {
       setLoading(true);
-      const [trending, upcoming, series, animes, channels] = await Promise.all([
+      const [trending, upcoming, series, animesList, channels, watching, favs] = await Promise.all([
         fetchTrendingMovies(),
         fetchUpcomingMovies(),
         fetchUpcomingSeries(),
-        fetchPopularAnimes(),
-        fetchLiveChannels()
+        fetchAnimes(), // Now fetches only animated content
+        fetchLiveChannels(),
+        fetchContinueWatching(),
+        fetchFavorites()
       ]);
 
       setTrendingMovies(trending);
       setUpcomingMovies(upcoming);
       setUpcomingSeries(series);
-      setPopularAnimes(animes);
+      setAnimes(animesList);
       setLiveChannels(channels);
+      setContinueWatching(watching);
+      setFavorites(favs);
     } catch (error) {
       console.error('Erro ao carregar dados:', error);
     } finally {
@@ -212,6 +276,30 @@ const HomeScreen: React.FC = () => {
 
   const handleChannelPress = (channel: Channel) => {
     router.push(`/player?title=${encodeURIComponent(channel.nome)}&url=${encodeURIComponent(channel.link)}`);
+  };
+
+  const handleContinueWatchingPress = (item: WatchProgress) => {
+    if (item.type === 'movie') {
+      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + item.id)}`);
+    } else {
+      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/serie/' + item.id)}`);
+    }
+  };
+
+  const handleFavoritePress = (item: Favorite) => {
+    if (item.type === 'movie') {
+      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + item.id)}`);
+    } else {
+      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/serie/' + item.id)}`);
+    }
+  };
+
+  const removeContinueWatching = (id: number) => {
+    setContinueWatching(prev => prev.filter(item => item.id !== id));
+  };
+
+  const removeFavorite = (id: number) => {
+    setFavorites(prev => prev.filter(item => item.id !== id));
   };
 
   const renderTrendingMovie = () => {
@@ -298,6 +386,58 @@ const HomeScreen: React.FC = () => {
     </TouchableOpacity>
   );
 
+  const renderContinueWatchingCard = ({ item }: { item: WatchProgress }) => (
+    <View style={styles.continueCard}>
+      <TouchableOpacity
+        onPress={() => handleContinueWatchingPress(item)}
+        activeOpacity={0.8}
+      >
+        <Image 
+          source={{ uri: `https://image.tmdb.org/t/p/w500${item.poster_path}` }}
+          style={styles.cardImage}
+        />
+        <View style={styles.progressContainer}>
+          <View style={styles.progressBar}>
+            <View style={[styles.progressFill, { width: `${item.progress}%` }]} />
+          </View>
+          <Text style={styles.progressText}>{item.progress}%</Text>
+        </View>
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity 
+        style={styles.removeButton}
+        onPress={() => removeContinueWatching(item.id)}
+      >
+        <Ionicons name="close-circle" size={20} color="#e50914" />
+      </TouchableOpacity>
+    </View>
+  );
+
+  const renderFavoriteCard = ({ item }: { item: Favorite }) => (
+    <View style={styles.favoriteCard}>
+      <TouchableOpacity
+        onPress={() => handleFavoritePress(item)}
+        activeOpacity={0.8}
+      >
+        <Image 
+          source={{ uri: `https://image.tmdb.org/t/p/w500${item.poster_path}` }}
+          style={styles.cardImage}
+        />
+        <Text style={styles.cardTitle} numberOfLines={2}>
+          {item.title}
+        </Text>
+      </TouchableOpacity>
+      <TouchableOpacity 
+        style={styles.removeButton}
+        onPress={() => removeFavorite(item.id)}
+      >
+        <Ionicons name="heart" size={18} color="#e50914" />
+      </TouchableOpacity>
+    </View>
+  );
+
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
@@ -327,14 +467,62 @@ const HomeScreen: React.FC = () => {
           <Text style={styles.headerTitle}>CineFlix4K</Text>
           <TouchableOpacity 
             style={styles.searchButton}
-            onPress={() => router.push('/search')}
+            onPress={() => setSearchVisible(!searchVisible)}
           >
             <Ionicons name="search" size={24} color="#fff" />
           </TouchableOpacity>
         </View>
 
+        {/* Search Input */}
+        {searchVisible && (
+          <View style={styles.searchContainer}>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Pesquisar filmes, séries, animes..."
+              placeholderTextColor="#666"
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+              autoFocus
+            />
+          </View>
+        )}
+
         {/* Hero Carousel */}
         {renderTrendingMovie()}
+
+        {/* Continue Watching Section - Only show if there are items */}
+        {continueWatching.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Continue Assistindo</Text>
+            </View>
+            <FlatList
+              data={continueWatching}
+              renderItem={renderContinueWatchingCard}
+              keyExtractor={(item) => `continue-${item.id}`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalList}
+            />
+          </View>
+        )}
+
+        {/* Favorites Section - Only show if there are items */}
+        {favorites.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Meus Favoritos</Text>
+            </View>
+            <FlatList
+              data={favorites}
+              renderItem={renderFavoriteCard}
+              keyExtractor={(item) => `favorite-${item.id}`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalList}
+            />
+          </View>
+        )}
 
         {/* Movies Section */}
         <View style={styles.section}>
@@ -372,7 +560,7 @@ const HomeScreen: React.FC = () => {
           />
         </View>
 
-        {/* Animes Section */}
+        {/* Animes Section - Now only animated content */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Animes Populares</Text>
@@ -381,7 +569,7 @@ const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
           <FlatList
-            data={popularAnimes}
+            data={animes}
             renderItem={renderSeriesCard}
             keyExtractor={(item) => item.id.toString()}
             horizontal
@@ -450,6 +638,17 @@ const styles = StyleSheet.create({
   },
   searchButton: {
     padding: 8,
+  },
+  searchContainer: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  searchInput: {
+    backgroundColor: '#222',
+    color: '#fff',
+    padding: 12,
+    borderRadius: 8,
+    fontSize: 16,
   },
   heroContainer: {
     height: HERO_HEIGHT,
@@ -539,6 +738,44 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#fff',
     textAlign: 'center',
+  },
+  continueCard: {
+    width: CARD_WIDTH,
+    marginRight: 16,
+    position: 'relative',
+  },
+  favoriteCard: {
+    width: CARD_WIDTH,
+    marginRight: 16,
+    position: 'relative',
+  },
+  progressContainer: {
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  progressBar: {
+    height: 4,
+    backgroundColor: '#333',
+    borderRadius: 2,
+    marginBottom: 4,
+  },
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#e50914',
+    borderRadius: 2,
+  },
+  progressText: {
+    fontSize: 10,
+    color: '#ccc',
+    textAlign: 'right',
+  },
+  removeButton: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    borderRadius: 12,
+    padding: 2,
   },
   channelCard: {
     width: CARD_WIDTH * 0.8,
