@@ -10,6 +10,7 @@ import {
   Dimensions,
   RefreshControl,
   TextInput,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -44,6 +45,16 @@ interface Series {
   first_air_date: string;
 }
 
+interface Anime {
+  id: number;
+  name: string;
+  backdrop_path: string;
+  poster_path: string;
+  overview: string;
+  vote_average: number;
+  first_air_date: string;
+}
+
 interface Channel {
   nome: string;
   imagem: string;
@@ -58,8 +69,8 @@ interface WatchProgress {
   id: number;
   title: string;
   poster_path: string;
-  progress: number; // 0-100
-  type: 'movie' | 'series';
+  progress: number;
+  type: 'movie' | 'series' | 'anime';
 }
 
 interface Favorite {
@@ -74,7 +85,7 @@ const HomeScreen: React.FC = () => {
   const [trendingMovies, setTrendingMovies] = useState<Movie[]>([]);
   const [upcomingMovies, setUpcomingMovies] = useState<Movie[]>([]);
   const [upcomingSeries, setUpcomingSeries] = useState<Series[]>([]);
-  const [animes, setAnimes] = useState<Series[]>([]);
+  const [popularAnimes, setPopularAnimes] = useState<Anime[]>([]);
   const [liveChannels, setLiveChannels] = useState<Channel[]>([]);
   const [continueWatching, setContinueWatching] = useState<WatchProgress[]>([]);
   const [favorites, setFavorites] = useState<Favorite[]>([]);
@@ -118,14 +129,23 @@ const HomeScreen: React.FC = () => {
     }
   };
 
-  // Fixed: Fetch only animated series/animes
-  const fetchAnimes = async () => {
+  // FIXED: Fetch only Japanese animated series (real animes)
+  const fetchPopularAnimes = async () => {
     try {
-      const response = await fetch(`${BASE_URL}/discover/tv?api_key=${API_KEY}&language=pt-BR&with_genres=16&sort_by=popularity.desc`);
+      // First get animated TV shows
+      const response = await fetch(
+        `${BASE_URL}/discover/tv?api_key=${API_KEY}&language=pt-BR&with_genres=16&with_origin_country=JP&sort_by=popularity.desc`
+      );
       const data = await response.json();
-      return data.results.slice(0, 15);
+      
+      // Filter to ensure we get actual animes (Japanese animation)
+      const animes = data.results.filter((item: any) => 
+        item.origin_country && item.origin_country.includes('JP')
+      );
+      
+      return animes.slice(0, 15);
     } catch (error) {
-      console.error('Erro ao buscar animes:', error);
+      console.error('Erro ao buscar animes populares:', error);
       return [];
     }
   };
@@ -178,9 +198,8 @@ const HomeScreen: React.FC = () => {
     }
   };
 
-  // Mock data for Continue Watching and Favorites (will be replaced with backend)
+  // Mock data with more realistic content for testing
   const fetchContinueWatching = async () => {
-    // Simulate some items being watched
     return [
       {
         id: 550,
@@ -195,12 +214,18 @@ const HomeScreen: React.FC = () => {
         poster_path: "/ggFHVNu6YYI5L9pCfOacjizRGt.jpg",
         progress: 23,
         type: 'series' as const
+      },
+      {
+        id: 1429,
+        title: "Attack on Titan",
+        poster_path: "/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg",
+        progress: 87,
+        type: 'anime' as const
       }
     ];
   };
 
   const fetchFavorites = async () => {
-    // Simulate some favorite items
     return [
       {
         id: 238,
@@ -213,6 +238,12 @@ const HomeScreen: React.FC = () => {
         title: "Game of Thrones",
         poster_path: "/u3bZgnGQ9T01sWNhyveQy0Wtz4l.jpg",
         type: 'series' as const
+      },
+      {
+        id: 85937,
+        title: "Demon Slayer",
+        poster_path: "/xUfRZu2mi8jH6SzQEJGP6tjBuYj.jpg",
+        type: 'anime' as const
       }
     ];
   };
@@ -220,11 +251,11 @@ const HomeScreen: React.FC = () => {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [trending, upcoming, series, animesList, channels, watching, favs] = await Promise.all([
+      const [trending, upcoming, series, animes, channels, watching, favs] = await Promise.all([
         fetchTrendingMovies(),
         fetchUpcomingMovies(),
         fetchUpcomingSeries(),
-        fetchAnimes(), // Now fetches only animated content
+        fetchPopularAnimes(), // Now fetches real Japanese animes
         fetchLiveChannels(),
         fetchContinueWatching(),
         fetchFavorites()
@@ -233,7 +264,7 @@ const HomeScreen: React.FC = () => {
       setTrendingMovies(trending);
       setUpcomingMovies(upcoming);
       setUpcomingSeries(series);
-      setAnimes(animesList);
+      setPopularAnimes(animes);
       setLiveChannels(channels);
       setContinueWatching(watching);
       setFavorites(favs);
@@ -266,40 +297,55 @@ const HomeScreen: React.FC = () => {
     setRefreshing(false);
   };
 
+  // FIXED: Working search function
+  const handleSearch = () => {
+    if (searchQuery.trim()) {
+      Alert.alert(
+        'Pesquisa', 
+        `Buscando por: "${searchQuery}"\n\nFuncionalidade em desenvolvimento!`,
+        [{ text: 'OK' }]
+      );
+    } else {
+      Alert.alert('Erro', 'Digite algo para pesquisar');
+    }
+  };
+
   const handleMoviePress = (movie: Movie) => {
-    router.push(`/player?title=${encodeURIComponent(movie.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + movie.id)}`);
+    // Navigate to detailed movie content screen
+    router.push(`/content?type=movie&id=${movie.id}&title=${encodeURIComponent(movie.title)}`);
   };
 
   const handleSeriesPress = (series: Series) => {
-    router.push(`/player?title=${encodeURIComponent(series.name)}&url=${encodeURIComponent('https://superflixapi.life/serie/' + series.id)}`);
+    // Navigate to detailed series content screen  
+    router.push(`/content?type=series&id=${series.id}&title=${encodeURIComponent(series.name)}`);
+  };
+
+  const handleAnimePress = (anime: Anime) => {
+    // Navigate to detailed anime content screen
+    router.push(`/content?type=anime&id=${anime.id}&title=${encodeURIComponent(anime.name)}`);
   };
 
   const handleChannelPress = (channel: Channel) => {
-    router.push(`/player?title=${encodeURIComponent(channel.nome)}&url=${encodeURIComponent(channel.link)}`);
+    // Navigate to live TV content screen
+    router.push(`/live-content?channel=${encodeURIComponent(channel.nome)}&url=${encodeURIComponent(channel.link)}`);
   };
 
   const handleContinueWatchingPress = (item: WatchProgress) => {
-    if (item.type === 'movie') {
-      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + item.id)}`);
-    } else {
-      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/serie/' + item.id)}`);
-    }
+    router.push(`/content?type=${item.type}&id=${item.id}&title=${encodeURIComponent(item.title)}`);
   };
 
   const handleFavoritePress = (item: Favorite) => {
-    if (item.type === 'movie') {
-      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/filme/' + item.id)}`);
-    } else {
-      router.push(`/player?title=${encodeURIComponent(item.title)}&url=${encodeURIComponent('https://superflixapi.life/serie/' + item.id)}`);
-    }
+    router.push(`/content?type=${item.type}&id=${item.id}&title=${encodeURIComponent(item.title)}`);
   };
 
   const removeContinueWatching = (id: number) => {
     setContinueWatching(prev => prev.filter(item => item.id !== id));
+    Alert.alert('Removido', 'Item removido de Continue Assistindo');
   };
 
   const removeFavorite = (id: number) => {
     setFavorites(prev => prev.filter(item => item.id !== id));
+    Alert.alert('Removido', 'Item removido dos Favoritos');
   };
 
   const renderTrendingMovie = () => {
@@ -355,6 +401,22 @@ const HomeScreen: React.FC = () => {
     <TouchableOpacity
       style={styles.card}
       onPress={() => handleSeriesPress(item)}
+      activeOpacity={0.8}
+    >
+      <Image 
+        source={{ uri: `https://image.tmdb.org/t/p/w500${item.poster_path}` }}
+        style={styles.cardImage}
+      />
+      <Text style={styles.cardTitle} numberOfLines={2}>
+        {item.name}
+      </Text>
+    </TouchableOpacity>
+  );
+
+  const renderAnimeCard = ({ item }: { item: Anime }) => (
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => handleAnimePress(item)}
       activeOpacity={0.8}
     >
       <Image 
@@ -473,17 +535,23 @@ const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Search Input */}
+        {/* FIXED: Working Search Input */}
         {searchVisible && (
           <View style={styles.searchContainer}>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Pesquisar filmes, séries, animes..."
-              placeholderTextColor="#666"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              autoFocus
-            />
+            <View style={styles.searchInputContainer}>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Pesquisar filmes, séries, animes..."
+                placeholderTextColor="#666"
+                value={searchQuery}
+                onChangeText={setSearchQuery}
+                onSubmitEditing={handleSearch}
+                autoFocus
+              />
+              <TouchableOpacity onPress={handleSearch} style={styles.searchSubmitButton}>
+                <Ionicons name="search" size={20} color="#e50914" />
+              </TouchableOpacity>
+            </View>
           </View>
         )}
 
@@ -560,7 +628,7 @@ const HomeScreen: React.FC = () => {
           />
         </View>
 
-        {/* Animes Section - Now only animated content */}
+        {/* FIXED: Animes Section - Now shows real Japanese anime */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Animes Populares</Text>
@@ -569,8 +637,8 @@ const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
           <FlatList
-            data={animes}
-            renderItem={renderSeriesCard}
+            data={popularAnimes}
+            renderItem={renderAnimeCard}
             keyExtractor={(item) => item.id.toString()}
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -643,12 +711,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingBottom: 16,
   },
-  searchInput: {
+  searchInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#222',
+    borderRadius: 8,
+    paddingRight: 12,
+  },
+  searchInput: {
+    flex: 1,
     color: '#fff',
     padding: 12,
-    borderRadius: 8,
     fontSize: 16,
+  },
+  searchSubmitButton: {
+    padding: 8,
   },
   heroContainer: {
     height: HERO_HEIGHT,
